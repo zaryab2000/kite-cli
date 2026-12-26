@@ -19,29 +19,41 @@ pub(super) fn titles_fit(width: u16, title: &str, totals: &[Span]) -> bool {
 
 /// Builds the widest totals strip that fits beside `title`, dropping the
 /// invested and then the current value before giving up.
-pub(super) fn totals_strip(width: u16, title: &str, totals: &BookTotals) -> Option<Line<'static>> {
-    let pct = |value: Option<f64>| value.map_or_else(|| ".".into(), format::percent);
+pub(super) fn totals_strip(
+    width: u16,
+    title: &str,
+    totals: &BookTotals,
+    hidden: bool,
+) -> Option<Line<'static>> {
+    let shown = |text: String| format::hide_if(hidden, text);
+    let pct = |value: Option<f64>| shown(value.map_or_else(|| ".".into(), format::percent));
     let pnl = Span::styled(
         format!(
             "{} ({}) ",
-            format::signed_price(totals.pnl),
+            shown(format::signed_price(totals.pnl)),
             pct(totals.pnl_pct())
         ),
-        format::change_style(totals.pnl).add_modifier(Modifier::BOLD),
+        format::hide_style(
+            hidden,
+            format::change_style(totals.pnl).add_modifier(Modifier::BOLD),
+        ),
     );
     let day = [
         Span::styled("• day ", format::dim()),
         Span::styled(
             format!(
                 "{} ({}) ",
-                format::signed_price(totals.day_pnl),
+                shown(format::signed_price(totals.day_pnl)),
                 pct(totals.day_pct())
             ),
-            format::change_style(totals.day_pnl).add_modifier(Modifier::BOLD),
+            format::hide_style(
+                hidden,
+                format::change_style(totals.day_pnl).add_modifier(Modifier::BOLD),
+            ),
         ),
     ];
-    let invested = format!("inv {} • ", format::inr(totals.invested));
-    let current = format!("cur {} • ", format::inr(totals.current));
+    let invested = format!("inv {} • ", shown(format::inr(totals.invested)));
+    let current = format!("cur {} • ", shown(format::inr(totals.current)));
     [
         format!(" {invested}{current}"),
         format!(" {current}"),
@@ -486,7 +498,7 @@ mod width_render_tests {
             total_count: 1,
         };
         let text_of = |width: u16| -> String {
-            super::super::positions_summary_spans(&summary, width)
+            super::super::positions_summary_spans(&summary, width, false)
                 .iter()
                 .map(|span| span.content.as_ref().to_string())
                 .collect()

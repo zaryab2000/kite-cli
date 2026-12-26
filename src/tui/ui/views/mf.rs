@@ -9,7 +9,9 @@ use crate::tui::data::{fund_display_name, mf_totals};
 
 use crate::tui::format;
 use crate::tui::ui;
-use crate::tui::ui::columns::{self, FitCol, col, fit_constraints, fit_row, table_budget};
+use crate::tui::ui::columns::{
+    self, FitCol, col, fit_constraints, fit_row, right_private, table_budget,
+};
 use crate::tui::ui::pane::{BookList, PaneHits};
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -51,7 +53,13 @@ pub(super) const MF_LABELS: [(&str, bool); 9] = [
     ("DAY%", true),
 ];
 
-fn mf_row(h: &crate::tui::data::MfHolding, fit: &columns::ColumnFit, name_w: u16) -> Row<'static> {
+fn mf_row(
+    h: &crate::tui::data::MfHolding,
+    fit: &columns::ColumnFit,
+    name_w: u16,
+    hidden: bool,
+) -> Row<'static> {
+    let private = |text: String, style: Style| right_private(hidden, text, style);
     fit_row(
         fit,
         &[
@@ -61,15 +69,25 @@ fn mf_row(h: &crate::tui::data::MfHolding, fit: &columns::ColumnFit, name_w: u16
                     name_w as usize,
                 ))
             },
-            &|| right(format!("{:.3}", h.quantity)),
-            &|| right(format!("{:.3}", h.average_price)),
+            &|| private(format!("{:.3}", h.quantity), Style::default()),
+            &|| private(format!("{:.3}", h.average_price), Style::default()),
             &|| right(format!("{:.3}", h.last_price)),
-            &|| right(format::price(crate::tui::data::mf_invested(h))),
-            &|| right(format::price(crate::tui::data::mf_current(h))),
-            &|| right_styled(format::signed_price(h.pnl), format::change_style(h.pnl)),
+            &|| {
+                private(
+                    format::price(crate::tui::data::mf_invested(h)),
+                    Style::default(),
+                )
+            },
+            &|| {
+                private(
+                    format::price(crate::tui::data::mf_current(h)),
+                    Style::default(),
+                )
+            },
+            &|| private(format::signed_price(h.pnl), format::change_style(h.pnl)),
             &|| {
                 let (text, style) = pct_or_dash(crate::tui::data::mf_return_pct(h));
-                right_styled(text, style)
+                private(text, style)
             },
             &|| {
                 let (text, style) = pct_or_dash(crate::tui::data::mf_day_change_pct(h));
@@ -122,13 +140,13 @@ pub fn draw_mf_pane(
     let display = list.display;
     let rows: Vec<Row> = display
         .iter()
-        .map(|&i| mf_row(&mf[i], &fit, name_w))
+        .map(|&i| mf_row(&mf[i], &fit, name_w, app.privacy))
         .collect();
 
     let (header, marked) =
         columns::fit_header_sorted(&fit, &layout, &MF_LABELS, mf_header_sort(list.sort));
     let title = sorted_title("MF", list.sort.label(), marked);
-    let strip = totals_strip(area.width, &list.title(&title), &mf_totals(mf));
+    let strip = totals_strip(area.width, &list.title(&title), &mf_totals(mf), app.privacy);
     let mut block = list.panel(&title);
     if let Some(strip) = strip {
         block = block.title(strip);

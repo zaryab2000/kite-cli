@@ -64,10 +64,12 @@ pub(in crate::tui::ui) fn draw_kpis(frame: &mut Frame, area: Rect, app: &App) {
     let totals = holdings_kpis(holdings, ltp);
 
     let headline_w = portfolio.width.saturating_sub(2) as usize;
+    let hidden = app.privacy;
 
     let (pv_value, pv_sub) = if has_holdings {
         let total = totals.current_value;
         let value = money_value(
+            hidden,
             total,
             &format::inr(total),
             headline_w,
@@ -75,7 +77,10 @@ pub(in crate::tui::ui) fn draw_kpis(frame: &mut Frame, area: Rect, app: &App) {
         );
         let sub = (!holdings.is_empty()).then(|| {
             Line::from(Span::styled(
-                format!("invested {}", format::inr(totals.invested)),
+                format!(
+                    "invested {}",
+                    format::hide_if(hidden, format::inr(totals.invested))
+                ),
                 format::dim(),
             ))
         });
@@ -88,6 +93,7 @@ pub(in crate::tui::ui) fn draw_kpis(frame: &mut Frame, area: Rect, app: &App) {
     let (dp_value, dp_sub) = if has_holdings {
         let total = totals.day_pnl;
         let value = money_value(
+            hidden,
             total,
             &signed_inr(total),
             headline_w,
@@ -95,8 +101,13 @@ pub(in crate::tui::ui) fn draw_kpis(frame: &mut Frame, area: Rect, app: &App) {
         );
         let pct_text = totals
             .day_pct()
-            .map(|pct| format!("{} today", format::percent(pct)));
-        let sub = pct_text.map(|text| Line::from(Span::styled(text, format::change_style(total))));
+            .map(|pct| format!("{} today", format::hide_if(hidden, format::percent(pct))));
+        let sub = pct_text.map(|text| {
+            Line::from(Span::styled(
+                text,
+                format::hide_style(hidden, format::change_style(total)),
+            ))
+        });
         (value, sub)
     } else {
         (unknown_value(), None)
@@ -106,6 +117,7 @@ pub(in crate::tui::ui) fn draw_kpis(frame: &mut Frame, area: Rect, app: &App) {
     let (tp_value, tp_sub) = if has_holdings {
         let total = totals.total_pnl;
         let value = money_value(
+            hidden,
             total,
             &signed_inr(total),
             headline_w,
@@ -113,8 +125,8 @@ pub(in crate::tui::ui) fn draw_kpis(frame: &mut Frame, area: Rect, app: &App) {
         );
         let sub = totals.total_pct().map(|pct| {
             Line::from(Span::styled(
-                format::percent(pct),
-                format::change_style(total),
+                format::hide_if(hidden, format::percent(pct)),
+                format::hide_style(hidden, format::change_style(total)),
             ))
         });
         (value, sub)
@@ -125,6 +137,7 @@ pub(in crate::tui::ui) fn draw_kpis(frame: &mut Frame, area: Rect, app: &App) {
 
     let funds_value = match app.margin_available {
         Some(available) => money_value(
+            hidden,
             available,
             &format::inr(available),
             headline_w,
@@ -139,7 +152,10 @@ const OVERFLOW: &str = "overflow";
 
 const UNKNOWN: &str = "?";
 
-fn money_value(value: f64, full: &str, width: usize, style: Style) -> Line<'static> {
+fn money_value(hidden: bool, value: f64, full: &str, width: usize, style: Style) -> Line<'static> {
+    if hidden && format::display_width(format::HIDDEN) <= width {
+        return Line::from(Span::styled(format::HIDDEN, format::dim()));
+    }
     let fitted = format::fit_money(value, full, width);
     if format::display_width(&fitted) <= width {
         return Line::from(Span::styled(fitted, style));
@@ -271,18 +287,27 @@ mod tests {
         let big = 1_500_000_000.0;
 
         assert_eq!(
-            text(money_value(840_500.0, &format::inr(840_500.0), 18, plain)),
+            text(money_value(
+                false,
+                840_500.0,
+                &format::inr(840_500.0),
+                18,
+                plain
+            )),
             "₹8,40,500.00"
         );
         assert_eq!(
-            text(money_value(big, &format::inr(big), 10, plain)),
+            text(money_value(false, big, &format::inr(big), 10, plain)),
             "+150.00Cr"
         );
         assert_eq!(
-            text(money_value(big, &format::inr(big), 8, plain)),
+            text(money_value(false, big, &format::inr(big), 8, plain)),
             "overflow"
         );
-        assert_eq!(text(money_value(big, &format::inr(big), 7, plain)), "?");
+        assert_eq!(
+            text(money_value(false, big, &format::inr(big), 7, plain)),
+            "?"
+        );
     }
 
     #[test]

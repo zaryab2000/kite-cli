@@ -474,6 +474,7 @@ Press `?` anywhere in the TUI to view the contextual shortcut list for the curre
 | `T` | Open theme picker |
 | `n` | Open notes pad |
 | `F` | Open funds and margin breakdown modal |
+| `Shift-H` | Privacy mode: hide balances, holdings and P&L behind `*****` before you share your screen. Press again to show them. Also works inside the funds modal |
 | `A` | Jump to the Alerts pane and refresh alerts from Kite |
 | `Ctrl-L` | Open session event log |
 | `r` | Refresh focused pane (on Alerts: toggle selected alert; use `R` to refresh) |
@@ -601,6 +602,7 @@ The TUI immediately saves changes to `tui.json` for the theme (`T`), chart indic
 | `custom_workspaces` | The workspaces you made, by number key (`7`, `8`, `9`), each with a `name` and a `layout`. Shared by every user ID. Managed automatically by the TUI, which does not overwrite a workspace that another window has changed: restart it to load the change. |
 | `selected_watch` | Per-user map tracking the last open watchlist ID. Managed automatically by the TUI. |
 | `poll_secs` | Background refresh intervals in seconds (clamped to `2`–`600`) for `orders`, `positions`, `holdings`, `margins`, `gtt`, and `alerts`. Mutual fund holdings share the `holdings` interval. |
+| `privacy` | Boolean (`false` by default when omitted). Set `true` to start the TUI with privacy mode on. Pressing `Shift-H` changes it for the current session only and does not write it here. See [Privacy mode](#privacy-mode). |
 | `update_check` | Boolean (`true` by default when omitted). Set `false` to stop the TUI from checking GitHub for a newer release. See [Update notice](#update-notice). |
 
 - **`splits` keys:** `chart_right`, `chart_bottom`, `overview_main`, `overview_books`, `trading_root`, `trading_right`, `trading_bottom`, `portfolio_root`, `portfolio_left`, `portfolio_right`, `derivatives_root`, `derivatives_right`, `orders_root`, `orders_right` (legacy `watch_detail` is ignored).
@@ -713,6 +715,25 @@ You can run several TUI instances at once in separate terminals or tmux panes. T
 - **Local state:** Instances do not synchronise `tui.json` or `notes.json`. The last instance to save wins, and concurrent note edits do not merge. A `kite tui --token` session never writes to `notes.json`.
 - **Live data:** Each instance opens its own WebSocket ticker connection. Kite caps concurrent ticker connections (see [rate limits](troubleshooting.md)), so an instance beyond that cap may get no live ticks. Press `Ctrl-L` in that window to see the ticker error.
 - **Polling:** Each instance polls orders, positions, holdings, funds, GTTs and alerts on its own timer, and loads its own chart candles. With default intervals this is far below Kite's REST limits, but opening charts in several windows at once can briefly hit the historical-candle limit (`HTTP 429`). Raise `poll_secs` in `tui.json` if you run many instances.
+
+### Privacy mode
+
+Press `Shift-H` to hide your account figures, for example while you share your screen. Amounts become `*****`, drawn in the muted colour so the green or red of a gain or a loss does not show. The header reads `privacy on` while it is active. Press `Shift-H` again to show everything.
+
+Hidden while privacy mode is on:
+
+- The Overview tiles (portfolio value, invested, day P&L, total P&L, available funds) and the available funds in the header.
+- The funds and margin breakdown, in the modal and in the Funds pane.
+- Quantity, average price, value, P&L and P&L % in Holdings, Positions, Auctions, and the Overview books, and the totals shown beside their titles.
+- Units, average NAV, invested, current value, P&L and return % in Mutual funds.
+
+Still shown: market prices (LTP, day change, indices, watchlists, charts), the order book, GTTs, alerts, and the fields of an order or GTT ticket, so you can still check an order before you place it.
+
+Things privacy mode does not do:
+
+- Sorting a table by P&L or value still shows the order of your rows.
+- The notes pad is free text and is never masked.
+- Setting `"privacy": true` in `tui.json` only chooses the starting state. `Shift-H` does not save its choice.
 
 ### Update notice
 

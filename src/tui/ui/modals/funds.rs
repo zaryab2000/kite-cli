@@ -19,6 +19,7 @@ pub(super) fn funds_lines(app: &App) -> Vec<Line<'static>> {
 
     let label_width = usize::from(FUNDS_LABEL_W);
     let value_width = usize::from(FUNDS_VAL_W);
+    let amount = |value: f64| format::hide_if(app.privacy, format::inr(value));
 
     let header_row = |left: &str, equity: &str, commodity: &str, style: Style| {
         Line::from(vec![
@@ -36,7 +37,7 @@ pub(super) fn funds_lines(app: &App) -> Vec<Line<'static>> {
             } else {
                 Style::default()
             };
-            Span::styled(format!("{:>value_width$}", format::inr(value)), style)
+            Span::styled(format!("{:>value_width$}", amount(value)), style)
         };
         Line::from(vec![
             Span::styled(format!("{label:<label_width$}"), format::dim()),
@@ -137,7 +138,7 @@ pub(super) fn funds_lines(app: &App) -> Vec<Line<'static>> {
         } else {
             format::bold()
         };
-        Span::styled(format!("{:>value_width$}", format::inr(value)), style)
+        Span::styled(format!("{:>value_width$}", amount(value)), style)
     };
     lines.push(Line::from(vec![
         Span::styled(format!("{:<label_width$}", "Net"), format::bold()),

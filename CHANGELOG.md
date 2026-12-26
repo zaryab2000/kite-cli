@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Hide your balances before you share your screen. Press `Shift-H` in the TUI to replace portfolio value, invested amount, P&L, available funds, margins, and the quantities, average prices and values of your holdings, positions, auctions and mutual funds with `*****`. The header shows `privacy on`. Set `"privacy": true` in `tui.json` to start hidden.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added

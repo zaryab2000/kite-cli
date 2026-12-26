@@ -131,10 +131,12 @@ fn strip_pieces(workspaces: &Workspaces, active: WorkspaceId, width: u16) -> Vec
 
 const STATUS_SEP: &str = " | ";
 
+const PRIVACY_BADGE: &str = "privacy on | ";
+
 fn status_line(
     ws_state: WsState,
     fatal_reason: Option<&str>,
-    margin: Option<f64>,
+    margin: Option<String>,
     update: Option<Version>,
     now: u64,
     uptime_secs: u64,
@@ -179,10 +181,7 @@ fn status_line(
         (format::clock_ist(now), format::dim()),
     ];
     if let Some(available) = margin {
-        fields.push((
-            format!("{} available", format::inr(available)),
-            format::dim(),
-        ));
+        fields.push((format!("{available} available"), format::dim()));
     }
     fields.push((format::uptime(uptime_secs), format::dim()));
     if let Some(latest) = update {
@@ -266,18 +265,34 @@ pub(super) fn draw_header(frame: &mut Frame, area: Rect, app: &App) {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
+    let badge_width = if app.privacy {
+        u16::try_from(format::display_width(PRIVACY_BADGE)).unwrap_or(u16::MAX)
+    } else {
+        0
+    };
+    let mut status = status_line(
+        app.ws_state,
+        app.ws_fatal.as_deref(),
+        app.margin_available
+            .map(|available| format::hide_if(app.privacy, format::inr(available))),
+        app.update_available,
+        now,
+        app.started_at.elapsed().as_secs(),
+        status_area
+            .width
+            .saturating_sub(1)
+            .saturating_sub(badge_width),
+    );
+    if app.privacy {
+        status.spans.insert(
+            0,
+            Span::styled(PRIVACY_BADGE, Style::default().fg(format::warning())),
+        );
+    }
     frame.render_widget(
-        Paragraph::new(status_line(
-            app.ws_state,
-            app.ws_fatal.as_deref(),
-            app.margin_available,
-            app.update_available,
-            now,
-            app.started_at.elapsed().as_secs(),
-            status_area.width.saturating_sub(1),
-        ))
-        .style(bar_style())
-        .alignment(Alignment::Right),
+        Paragraph::new(status)
+            .style(bar_style())
+            .alignment(Alignment::Right),
         status_area,
     );
 }
@@ -311,7 +326,7 @@ mod tests {
         text(&status_line(
             ws,
             None,
-            margin,
+            margin.map(format::inr),
             None,
             FIXTURE_NOW,
             FIXTURE_UPTIME,
@@ -544,7 +559,7 @@ mod tests {
         let line = status_line(
             WsState::Connected,
             None,
-            Some(1.0),
+            Some(format::inr(1.0)),
             None,
             FIXTURE_NOW,
             FIXTURE_UPTIME,
@@ -584,7 +599,7 @@ mod tests {
                     Paragraph::new(status_line(
                         app.ws_state,
                         app.ws_fatal.as_deref(),
-                        app.margin_available,
+                        app.margin_available.map(format::inr),
                         app.update_available,
                         FIXTURE_NOW,
                         FIXTURE_UPTIME,

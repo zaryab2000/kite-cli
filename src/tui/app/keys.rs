@@ -144,17 +144,32 @@ impl App {
             Some(Modal::AtoItem(state)) => self.key_ato_item(key, state),
             Some(Modal::EventLog(state)) => self.key_event_log(key, state),
             Some(Modal::Notes(state)) => self.key_notes(key, state),
-            Some(Modal::Funds) => {
-                if !matches!(key.code, KeyCode::Esc | KeyCode::Char('q' | 'F')) {
-                    self.modals.push(Modal::Funds);
-                }
-            }
+            Some(Modal::Funds) => self.key_funds(key),
             None if matches!(key.code, KeyCode::Char(_))
                 && key
                     .modifiers
                     .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) => {}
             None => self.key_view(key),
         }
+    }
+
+    fn key_funds(&mut self, key: KeyEvent) {
+        if key.code == KeyCode::Char('H') {
+            self.toggle_privacy();
+        }
+        if !matches!(key.code, KeyCode::Esc | KeyCode::Char('q' | 'F')) {
+            self.modals.push(Modal::Funds);
+        }
+    }
+
+    fn toggle_privacy(&mut self) {
+        self.privacy = !self.privacy;
+        let text = if self.privacy {
+            "privacy on: balances and P&L hidden"
+        } else {
+            "privacy off: balances and P&L shown"
+        };
+        self.toast(ToastLevel::Info, text);
     }
 
     fn handle_movers_key(&mut self, key: KeyEvent) -> bool {
@@ -266,6 +281,8 @@ impl App {
 
             KeyCode::Char('F') => self.modals.push(Modal::Funds),
 
+            KeyCode::Char('H') => self.toggle_privacy(),
+
             KeyCode::Char('n') => self.open_notes(),
 
             KeyCode::Char('r') if pane != PaneId::OrdersAlerts => self.refresh_active(),
@@ -325,6 +342,54 @@ pub(in crate::tui::app) mod tests {
         app.switch_workspace(Preset::Trading);
         app.focus_pane(PaneId::TradingChart);
         app
+    }
+
+    #[tokio::test]
+    async fn shift_h_toggles_privacy_mode() {
+        let mut app = test_app();
+        assert!(!app.privacy);
+
+        app.on_key(char_key('H'));
+        assert!(app.privacy);
+        app.on_key(KeyEvent::new(KeyCode::Char('H'), KeyModifiers::SHIFT));
+        assert!(!app.privacy);
+    }
+
+    #[tokio::test]
+    async fn a_lowercase_h_leaves_privacy_mode_alone() {
+        let mut app = test_app();
+        app.on_key(char_key('h'));
+        assert!(!app.privacy);
+    }
+
+    #[tokio::test]
+    async fn typing_a_capital_h_into_the_palette_does_not_toggle_privacy_mode() {
+        let mut app = test_app();
+        app.open_palette();
+        app.on_key(char_key('H'));
+        assert!(!app.privacy);
+        assert!(matches!(app.modals.last(), Some(Modal::Palette(_))));
+    }
+
+    #[tokio::test]
+    async fn the_funds_modal_toggles_privacy_mode_and_stays_open() {
+        let mut app = test_app();
+        app.modals.push(Modal::Funds);
+
+        app.on_key(char_key('H'));
+        assert!(app.privacy);
+        assert!(matches!(app.modals.last(), Some(Modal::Funds)));
+        app.on_key(char_key('H'));
+        assert!(!app.privacy);
+        assert!(matches!(app.modals.last(), Some(Modal::Funds)));
+    }
+
+    #[tokio::test]
+    async fn privacy_mode_survives_a_workspace_switch() {
+        let mut app = test_app();
+        app.on_key(char_key('H'));
+        app.on_key(char_key('3'));
+        assert!(app.privacy);
     }
 
     #[tokio::test]

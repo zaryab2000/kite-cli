@@ -121,6 +121,20 @@ pub fn inr(value: f64) -> String {
     }
 }
 
+/// What privacy mode shows in place of an amount.
+pub const HIDDEN: &str = "*****";
+
+/// `text`, or [`HIDDEN`] while privacy mode hides the amount.
+pub fn hide_if(hidden: bool, text: String) -> String {
+    if hidden { HIDDEN.to_string() } else { text }
+}
+
+/// `style`, or the dim style while privacy mode hides the amount, so the
+/// green or red of a gain or a loss does not show through the mask.
+pub fn hide_style(hidden: bool, style: Style) -> Style {
+    if hidden { dim() } else { style }
+}
+
 pub fn fit_money(value: f64, full: &str, width: usize) -> String {
     if display_width(full) <= width {
         return full.to_string();

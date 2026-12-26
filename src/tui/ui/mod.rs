@@ -243,6 +243,9 @@ fn draw_hidden_badge(frame: &mut Frame, area: Rect, hidden: usize) {
 }
 
 #[cfg(test)]
+mod privacy_tests;
+
+#[cfg(test)]
 mod chrome_tests {
     use super::toast::MAX_TOAST_ROWS;
     use super::{

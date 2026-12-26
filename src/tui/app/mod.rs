@@ -364,6 +364,9 @@ pub struct App {
 
     pub derivatives_chain: pane_state::ChainPane,
     pub(in crate::tui) option_oi_lots: bool,
+    /// Privacy mode: balances, holdings and P&L draw as `*****`. Not saved
+    /// when toggled; `tui.json` only sets the starting state.
+    pub(in crate::tui) privacy: bool,
 
     pub derivatives_chart: ChartPane,
 

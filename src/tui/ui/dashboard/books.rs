@@ -4,7 +4,8 @@ use crate::tui::data::Position;
 
 use crate::tui::format;
 use crate::tui::ui::columns::{
-    self, FitCol, col, fit_constraints, fit_header, fit_row, right_styled, table_budget,
+    self, FitCol, col, fit_constraints, fit_header, fit_row, right_private, right_styled,
+    table_budget,
 };
 use crate::tui::ui::{self, HitAction, HitList};
 use crate::tui::workspace::PaneId;
@@ -64,6 +65,7 @@ fn position_panel_row(
     let ltp = live.unwrap_or(position.last_price);
     let pnl = crate::tui::data::position_live_pnl(position, live);
     let pnl_pct = position_pnl_pct(position, ltp);
+    let hidden = app.privacy;
     let qty_style = if position.quantity == 0 {
         format::dim()
     } else {
@@ -78,9 +80,10 @@ fn position_panel_row(
                     usize::from(sym_w),
                 ))
             },
-            &|| right_styled(position.quantity.to_string(), qty_style),
+            &|| right_private(hidden, position.quantity.to_string(), qty_style),
             &|| {
-                right_styled(
+                right_private(
+                    hidden,
                     format::exchange_price(position.average_price, &position.exchange),
                     format::dim(),
                 )
@@ -93,7 +96,8 @@ fn position_panel_row(
             },
             &|| {
                 if crate::tui::data::position_has_pnl(position) {
-                    right_styled(
+                    right_private(
+                        hidden,
                         format::fit_money(pnl, &format::signed_price(pnl), PANEL_PNL_W as usize),
                         format::change_style(pnl),
                     )
@@ -102,7 +106,8 @@ fn position_panel_row(
                 }
             },
             &|| {
-                right_styled(
+                right_private(
+                    hidden,
                     pnl_pct.map_or_else(
                         || ".".into(),
                         |pct| format::percent_within(pct, PANEL_PCT_W),
@@ -174,7 +179,8 @@ pub(in crate::tui::ui) fn draw_positions_panel(
             &Cell::default,
             &Cell::default,
             &|| {
-                right_styled(
+                right_private(
+                    app.privacy,
                     format::fit_money(total_pnl, &signed_inr(total_pnl), PANEL_PNL_W as usize),
                     format::change_style(total_pnl).add_modifier(Modifier::BOLD),
                 )
@@ -251,14 +257,16 @@ fn holding_row(
     let has_pnl = crate::tui::data::holding_has_pnl(h, Some(ltp));
     let pnl_pct = (has_pnl && h.average_price > 0.0)
         .then(|| (ltp - h.average_price) / h.average_price * 100.0);
+    let hidden = app.privacy;
     fit_row(
         fit,
         &[
             &|| Cell::from(format::pad_or_clip(&h.tradingsymbol, sym_w as usize)),
-            &|| right_styled(qty.to_string(), format::dim()),
+            &|| right_private(hidden, qty.to_string(), format::dim()),
             &|| right_styled(format::price(ltp), Style::default()),
             &|| {
-                right_styled(
+                right_private(
+                    hidden,
                     format::fit_money(
                         value,
                         &format::inr(value),
@@ -271,13 +279,15 @@ fn holding_row(
                 if !has_pnl {
                     return right_styled("N/A".to_string(), Style::default());
                 }
-                right_styled(
+                right_private(
+                    hidden,
                     format::fit_money(pnl, &format::signed_price(pnl), PANEL_PNL_W as usize),
                     format::change_style(pnl),
                 )
             },
             &|| {
-                right_styled(
+                right_private(
+                    hidden,
                     pnl_pct.map_or_else(
                         || ".".into(),
                         |pct| format::percent_within(pct, PANEL_PCT_W),

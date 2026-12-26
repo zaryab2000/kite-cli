@@ -185,6 +185,14 @@ pub(in crate::tui::ui) fn right_styled(
     Cell::from(Line::from(Span::styled(text, style)).right_aligned())
 }
 
+/// A right-aligned amount that privacy mode replaces with [`format::HIDDEN`].
+pub(in crate::tui::ui) fn right_private(hidden: bool, text: String, style: Style) -> Cell<'static> {
+    right_styled(
+        format::hide_if(hidden, text),
+        format::hide_style(hidden, style),
+    )
+}
+
 pub fn fit_header<'a>(fit: &ColumnFit, labels: &[(&'a str, bool)]) -> Row<'a> {
     let cells: Vec<Cell> = labels
         .iter()

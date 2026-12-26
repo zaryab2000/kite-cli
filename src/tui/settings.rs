@@ -537,6 +537,7 @@ pub struct Settings {
     pub default_product: Option<String>,
     pub remember_fno_quantity: Option<bool>,
     pub option_oi_lots: Option<bool>,
+    pub privacy: Option<bool>,
     pub chart_interval: Option<String>,
     pub chart_volume: Option<bool>,
     pub chart_indicator: Option<String>,

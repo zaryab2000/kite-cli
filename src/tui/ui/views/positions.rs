@@ -9,7 +9,9 @@ use super::table::{
 use crate::tui::app::{App, PositionsSort};
 use crate::tui::data::{Position, position_has_pnl, position_live_day_pnl, position_live_pnl};
 use crate::tui::format;
-use crate::tui::ui::columns::{self, FitCol, col, fit_constraints, fit_row, table_budget};
+use crate::tui::ui::columns::{
+    self, FitCol, col, fit_constraints, fit_row, right_private, table_budget,
+};
 use crate::tui::ui::pane::{BookList, InlineChartInput, PaneHits};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -68,20 +70,22 @@ fn signed_inr(value: f64) -> String {
 pub(super) fn positions_summary_spans(
     summary: &PositionsSummary,
     width: u16,
+    hidden: bool,
 ) -> Vec<Span<'static>> {
+    let shown = |amount: f64| format::hide_if(hidden, signed_inr(amount));
     let segments = [
-        ("  Positions P&L ", signed_inr(summary.total), summary.total),
+        ("  Positions P&L ", shown(summary.total), summary.total),
         (
             "   ·   realized ",
-            signed_inr(summary.realized),
+            shown(summary.realized),
             summary.realized,
         ),
         (
             "  ·  unrealized ",
-            signed_inr(summary.unrealized),
+            shown(summary.unrealized),
             summary.unrealized,
         ),
-        ("  ·  day ", signed_inr(summary.day), summary.day),
+        ("  ·  day ", shown(summary.day), summary.day),
     ];
     let counts = format!(
         "   ·   {} open / {} total",
@@ -106,7 +110,10 @@ pub(super) fn positions_summary_spans(
     for (idx, (label, value, amount)) in segments.into_iter().enumerate() {
         if fit.shows(idx) {
             spans.push(Span::styled(label.to_string(), format::dim()));
-            spans.push(Span::styled(value, format::change_style(amount)));
+            spans.push(Span::styled(
+                value,
+                format::hide_style(hidden, format::change_style(amount)),
+            ));
         }
     }
     if fit.shows(4) {
@@ -161,13 +168,14 @@ fn position_row(
         Style::default()
     };
     let has_pnl = position_has_pnl(position);
+    let hidden = app.privacy;
     let money = |amount: f64| {
         let style = if closed {
             format::dim()
         } else {
             format::change_style(amount)
         };
-        money_cell(has_pnl.then_some(amount), style)
+        money_cell(hidden, has_pnl.then_some(amount), style)
     };
     fit_row(
         fit,
@@ -181,12 +189,13 @@ fn position_row(
                 }
             },
             &|| Cell::from(Span::styled(position.product.clone(), format::dim())),
-            &|| right_styled(position.quantity.to_string(), qty_style),
+            &|| right_private(hidden, position.quantity.to_string(), qty_style),
             &|| {
-                right(format::exchange_price(
-                    position.average_price,
-                    &position.exchange,
-                ))
+                right_private(
+                    hidden,
+                    format::exchange_price(position.average_price, &position.exchange),
+                    Style::default(),
+                )
             },
             &|| right(format::exchange_price(ltp, &position.exchange)),
             &|| money(pnl),
@@ -201,11 +210,12 @@ fn position_row(
     )
 }
 
-fn money_cell(amount: Option<f64>, style: Style) -> Cell<'static> {
+fn money_cell(hidden: bool, amount: Option<f64>, style: Style) -> Cell<'static> {
     amount.map_or_else(
         || right_styled("N/A", format::dim()),
         |amount| {
-            right_styled(
+            right_private(
+                hidden,
                 format::fit_money(amount, &format::signed_price(amount), POS_PNL_W as usize),
                 style,
             )
@@ -251,7 +261,7 @@ fn group_row(
     )];
     let total = |amount: Option<f64>| {
         let style = amount.map(format::change_style).unwrap_or_default();
-        money_cell(amount, style.add_modifier(Modifier::BOLD))
+        money_cell(app.privacy, amount, style.add_modifier(Modifier::BOLD))
     };
     if fit.shows(POS_PNL) {
         cells.push(total(totals.map(|(pnl, _)| pnl)));
@@ -311,7 +321,11 @@ pub fn draw_positions_pane(
     let split = chart_split(area, &app.splits, chart.open);
     let (content_area, chart_area) = (split.table, split.chart);
     let summary = positions_summary(positions, |token| app.live_ltp(token));
-    let summary_line = Line::from(positions_summary_spans(&summary, content_area.width));
+    let summary_line = Line::from(positions_summary_spans(
+        &summary,
+        content_area.width,
+        app.privacy,
+    ));
     let [summary_area, table_area] =
         Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).areas(content_area);
     frame.render_widget(Paragraph::new(summary_line), summary_area);

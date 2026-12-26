@@ -9,7 +9,9 @@ use crate::tui::app::{App, HoldingsSort};
 use crate::tui::data::{BookTotals, Holding};
 
 use crate::tui::format;
-use crate::tui::ui::columns::{self, FitCol, col, fit_constraints, fit_row, table_budget};
+use crate::tui::ui::columns::{
+    self, FitCol, col, fit_constraints, fit_row, right_private, table_budget,
+};
 use crate::tui::ui::pane::{BookList, InlineChartInput, PaneHits};
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -61,9 +63,9 @@ fn holdings_columns(app: &App, holdings: &[Cow<'_, Holding>], sortable: &[usize]
     columns::floor_to_cells(
         &mut cols,
         HOLDINGS_AVG,
-        holdings
-            .iter()
-            .map(|holding| format::price(holding.average_price).len()),
+        holdings.iter().map(|holding| {
+            format::hide_if(app.privacy, format::price(holding.average_price)).len()
+        }),
     );
     columns::floor_to_cells(
         &mut cols,
@@ -152,7 +154,12 @@ pub fn draw_holdings_pane(
         holdings_header_sort(list.sort),
     );
     let title = sorted_title(name, list.sort.label(), marked);
-    let strip = totals_strip(content_area.width, &list.title(&title), &totals);
+    let strip = totals_strip(
+        content_area.width,
+        &list.title(&title),
+        &totals,
+        app.privacy,
+    );
     let mut block = list.panel(&title);
     if let Some(strip) = strip {
         block = block.title(strip);
@@ -195,6 +202,7 @@ fn holdings_rows(
     fit: &columns::ColumnFit,
     sym_w: u16,
 ) -> (Vec<ratatui::widgets::Row<'static>>, BookTotals) {
+    let hidden = app.privacy;
     let mut totals = BookTotals::default();
     let mut rows = Vec::with_capacity(holdings.len());
     for holding in holdings {
@@ -229,18 +237,25 @@ fn holdings_rows(
             fit,
             &[
                 &|| symbol_cell(&holding.exchange, &holding.tradingsymbol, sym_w),
-                &|| right(qty.to_string()),
-                &|| right(format::price(holding.average_price)),
+                &|| right_private(hidden, qty.to_string(), Style::default()),
+                &|| {
+                    right_private(
+                        hidden,
+                        format::price(holding.average_price),
+                        Style::default(),
+                    )
+                },
                 &|| right(format::price(ltp)),
                 &|| {
-                    right(format::fit_money(
-                        value,
-                        &format::inr(value),
-                        HOLDINGS_VALUE_W as usize,
-                    ))
+                    right_private(
+                        hidden,
+                        format::fit_money(value, &format::inr(value), HOLDINGS_VALUE_W as usize),
+                        Style::default(),
+                    )
                 },
                 &|| {
-                    right_styled(
+                    right_private(
+                        hidden,
                         if has_pnl {
                             format::fit_money(
                                 pnl,
@@ -258,7 +273,8 @@ fn holdings_rows(
                     )
                 },
                 &|| {
-                    right_styled(
+                    right_private(
+                        hidden,
                         pnl_pct
                             .filter(|_| has_pnl)
                             .map_or_else(|| ".".into(), format::fit_percent),

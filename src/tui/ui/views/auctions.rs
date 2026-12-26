@@ -1,10 +1,10 @@
 use super::book_state::{loaded, state_body};
-use super::table::{TableRows, right, right_styled, selectable_table, symbol_cell, symbol_cells};
+use super::table::{TableRows, right, selectable_table, symbol_cell, symbol_cells};
 use crate::tui::app::App;
 use crate::tui::format;
 use crate::tui::ui;
 use crate::tui::ui::columns::{
-    self, FitCol, col, fit_constraints, fit_header, fit_row, table_budget,
+    self, FitCol, col, fit_constraints, fit_header, fit_row, right_private, table_budget,
 };
 use crate::tui::ui::pane::{PaneHits, PlainList};
 use ratatui::Frame;
@@ -49,6 +49,7 @@ fn auction_row(
     let pnl = (ltp - auction.average_price)
         * (auction.quantity + auction.t1_quantity + auction.collateral_quantity) as f64;
     let has_pnl = !auction.discrepancy && ltp > 0.0;
+    let hidden = app.privacy;
     fit_row(
         fit,
         &[
@@ -59,11 +60,18 @@ fn auction_row(
                 ))
             },
             &|| symbol_cell(&auction.exchange, &auction.tradingsymbol, symbol_width),
-            &|| right(auction.quantity.to_string()),
-            &|| right(format::price(auction.average_price)),
+            &|| right_private(hidden, auction.quantity.to_string(), Style::default()),
+            &|| {
+                right_private(
+                    hidden,
+                    format::price(auction.average_price),
+                    Style::default(),
+                )
+            },
             &|| right(format::price(ltp)),
             &|| {
-                right_styled(
+                right_private(
+                    hidden,
                     if has_pnl {
                         format::fit_money(pnl, &format::signed_price(pnl), AUCTION_PNL_W as usize)
                     } else {
